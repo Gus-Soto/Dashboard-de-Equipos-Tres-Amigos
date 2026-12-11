@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="dark">
+<html lang="es" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -143,6 +143,7 @@
     .badge.good { background: var(--good-soft); color: var(--good); }
     .badge.warn { background: var(--warn-soft); color: var(--warn-text); }
     .badge.brand { background: var(--brand-soft); color: #fff; }
+    :root[data-theme="light"] .badge.brand { color: var(--text); }
 
     /* Pestañas */
     nav.tabs { display: flex; gap: 4px; padding-top: 16px; border-bottom: 1px solid var(--border); margin: 20px 0; overflow-x: auto; }
@@ -244,6 +245,21 @@
     .marcas { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 32px; background: #32404f; border-radius: 10px; padding: 6px 16px; }
     .marcas img { display: block; }
     .marcas img + img { box-sizing: content-box; border-left: 1px solid rgb(255 255 255 / .2); padding-left: 32px; }
+  </style>
+
+  <style>
+    @media (max-width: 767px) {
+      header, .filters { position: static !important; }
+      .head-row { gap: 12px; padding: 12px 16px 20px !important; }
+      .head-right { margin-left: 0 !important; width: 100%; }
+      .filter-row { flex-direction: column !important; align-items: stretch !important; gap: 12px !important; }
+      .filter-row .field { display: flex !important; flex-direction: column; align-items: stretch !important; gap: 4px; margin-left: 0 !important; width: 100%; }
+      .filter-row select, .filter-row input[type="search"] { width: 100% !important; max-width: none !important; min-width: 0 !important; font-size: 16px; }
+      .filter-row .seg { display: flex; width: 100%; }
+      .filter-row .seg button { flex: 1; }
+      .filter-row .spacer { display: none; }
+      .filter-row .icon-btn, .filter-row .link-btn { align-self: flex-start; }
+    }
   </style>
 </head>
 <body>
@@ -673,7 +689,7 @@
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
           <a id="m-airtable-link" href="#" target="_blank" class="airtable-btn">
-            <span>Abrir en Airtable</span>
+            <span>Abrir en SmartFleet</span>
           </a>
           <button class="icon-btn" id="m-close" title="Cerrar modal">&times;</button>
         </div>
