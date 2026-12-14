@@ -508,7 +508,7 @@
           <div class="card-head">
             <div>
               <h3 id="downtime-card-title">Horas de Paro de Maquinaria Detenida por Finca</h3>
-              <p id="downtime-card-desc">Horas acumuladas de inactividad de los 15 equipos actualmente fuera de servicio</p>
+              <p id="downtime-card-desc">Horas acumuladas de inactividad de los equipos actualmente fuera de servicio</p>
             </div>
             <div style="display: flex; gap: 6px; align-items: center;">
               <button id="btn-dt-activo" class="dt-toggle active" style="font-size: 11px; padding: 4px 10px; border-radius: 4px; background: #375623; color: #fff; border: 1px solid #4a7530; cursor: pointer; font-weight: 600;">Paro Activo (15)</button>
@@ -826,7 +826,7 @@
             throw fetchErr;
           }
         }
-        RAW_DATA = await res.json();
+        RAW_DATA = recortarPorFinca(await res.json());
         const d = new Date(RAW_DATA.updatedAt || Date.now());
         const srcTag = (DATA_URL === WEBHOOK_URL) ? 'En vivo' : 'Local';
         $('sync-time').textContent = `${srcTag} ${d.toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' })}`;
@@ -847,7 +847,46 @@
       }
     }
 
+    // Gerentes de finca: SmartFleet abre la página con «?finca=…» y aquí se recortan los datos.
+    // Es un filtro de pantalla, no una medida de seguridad.
+    const FINCAS_PERMITIDAS = new URLSearchParams(location.search).getAll('finca');
+
+    function recortarPorFinca(data) {
+      if (!FINCAS_PERMITIDAS.length) return data;
+      const mias = f => FINCAS_PERMITIDAS.includes(f);
+      const equipos = data.equipos.filter(e => mias(e.finca));
+      const ids = new Set(equipos.map(e => e.id));
+      const agrupar = campo => equipos.reduce((acc, e) => {
+        const s = acc[e[campo]] || (acc[e[campo]] = { total: 0, disponibles: 0, noDisponibles: 0, mtbfSum: 0, mtbfCount: 0 });
+        s.total++;
+        if (e.disponibilidad === 'Disponible') s.disponibles++; else s.noDisponibles++;
+        if (e.mtbf > 0) { s.mtbfSum += e.mtbf; s.mtbfCount++; }
+        return acc;
+      }, {});
+      return {
+        ...data,
+        equipos,
+        fincasStats: Object.fromEntries(Object.entries(data.fincasStats).filter(([f]) => mias(f))),
+        tiposStats: agrupar('tipo'),
+        marcasStats: agrupar('marca'),
+        equiposDetenidos: (data.equiposDetenidos || []).filter(e => mias(e.finca)),
+        topEquiposParo: equipos.filter(e => e.downtimeCorrectiva > 0).sort((a, b) => b.downtimeCorrectiva - a.downtimeCorrectiva).slice(0, 10),
+        aceitesAlertas: data.aceitesAlertas.filter(a => ids.has(a.equipoId)),
+        kpis: { otcActivasCount: equipos.reduce((n, e) => n + (e.otcs || []).filter(o => o.status !== 'Completada').length, 0) },
+        narrativeStory: { headline: `Vista de ${FINCAS_PERMITIDAS.join(' y ')}`, bottleneckHeadline: '', fincaImpact: '', predictiveWarning: '' },
+      };
+    }
+
+    // Secciones con texto fijo de toda la flota, y el mapa GPS, que no tiene filtro por finca.
+    function ocultarVistaGlobal() {
+      if (!FINCAS_PERMITIDAS.length) return;
+      [...document.querySelectorAll('#tab-operation .kpi-card')].slice(0, 2).forEach(el => el.remove());
+      $('bottleneck-narrative').closest('.story-card').remove();
+      document.querySelector('iframe[title="SmartFleet GPS"]').closest('.card').remove();
+    }
+
     function initUI() {
+      ocultarVistaGlobal();
       populateFilterOptions();
       applyFilters();
       setupTabs();
@@ -860,7 +899,8 @@
       const fTipo = $('f-tipo');
 
       const fincas = Object.keys(RAW_DATA.fincasStats).sort();
-      fFinca.innerHTML = '<option value="todas">Todas las Fincas</option>' +
+      const unaSola = FINCAS_PERMITIDAS.length > 0 && fincas.length === 1;
+      fFinca.innerHTML = (unaSola ? '' : '<option value="todas">Todas las Fincas</option>') +
         fincas.map(f => `<option value="${f}">${f}</option>`).join('');
 
       const tipos = Object.keys(RAW_DATA.tiposStats).sort();
@@ -875,7 +915,7 @@
     }
 
     function resetFilters() {
-      $('f-finca').value = 'todas';
+      $('f-finca').value = $('f-finca').options[0].value;
       $('f-tipo').value = 'todos';
       $('f-disp').value = 'todos';
       $('f-search').value = '';
@@ -888,7 +928,7 @@
       const dispSel = $('f-disp').value;
       const query = $('f-search').value.trim().toLowerCase();
 
-      const hasFilter = fincaSel !== 'todas' || tipoSel !== 'todos' || dispSel !== 'todos' || query !== '';
+      const hasFilter = fincaSel !== $('f-finca').options[0].value || tipoSel !== 'todos' || dispSel !== 'todos' || query !== '';
       $('reset-filters').style.display = hasFilter ? 'inline-block' : 'none';
 
       FILTERED_EQUIPOS = RAW_DATA.equipos.filter(eq => {
@@ -1260,7 +1300,7 @@
           btnDtHistorico.style.color = '#8a919c';
           btnDtHistorico.style.borderColor = '#23334d';
           $('downtime-card-title').textContent = 'Horas de Paro de Maquinaria Detenida por Finca';
-          $('downtime-card-desc').textContent = 'Horas acumuladas de inactividad de los 15 equipos actualmente fuera de servicio';
+          $('downtime-card-desc').textContent = 'Horas acumuladas de inactividad de los equipos actualmente fuera de servicio';
           CHARTS.downFincas.data.datasets[0].label = 'Horas de Paro Activo';
           CHARTS.downFincas.data.datasets[0].data = getDowntimeData('activo');
           CHARTS.downFincas.data.datasets[0].backgroundColor = '#3987e5';
